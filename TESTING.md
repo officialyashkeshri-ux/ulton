@@ -8,11 +8,13 @@ Run: `./gradlew testDebugUnitTest` (also runs in GitHub Actions on every push).
 
 | Suite | Covers | Status |
 |---|---|---|
-| `LocalIntentParserTest` (51 tests) | English, Hinglish and Hindi (Devanagari, incl. Devanagari digits) commands: open apps, follow-up "find … videos" after YouTube, "actually open Chrome instead", torch, volume, media, alarms (am/pm, subah/raat), timers, battery, settings, navigation, screen questions, tap, WhatsApp, remember, stop; chat questions fall through to AI | ✅ Verified (passed locally with Kotlin 2.0.21 + JUnit 4.13.2) |
-| `AppMatcherTest` (9) | Exact, alias, Hindi alias, prefix, speech typos, unknown app | ✅ Verified locally |
-| `SensitiveDataFilterTest` (9) | Passwords, OTPs, UPI PIN, card numbers, Hindi keywords, redaction; normal text untouched | ✅ Verified locally |
-| `GeminiParsingTest` (8) | SSE streaming text, function calls + thoughtSignature preserved, thought parts hidden, blocked prompts, HTTP 400/403/429/503 mapping, tool→command mapping, unknown/unsafe tools rejected (`run_shell`, `javascript:` URL, invalid enum, missing args) | Runs in CI (needs org.json) |
-| `EngineHelpersTest` (3) | Yes/no in English/Hindi/Hinglish for confirmations, time/duration formatting | Runs in CI |
+| `LocalIntentParserTest` (51 tests) | English, Hinglish and Hindi (Devanagari, incl. Devanagari digits) commands: open apps, follow-up "find … videos" after YouTube, "actually open Chrome instead", torch, volume, media, alarms (am/pm, subah/raat), timers, battery, settings, navigation, screen questions, tap, WhatsApp, remember, stop; chat questions fall through to AI | ✅ Verified (locally + GitHub Actions) |
+| `AppMatcherTest` (9) | Exact, alias, Hindi alias, prefix, speech typos, unknown app | ✅ Verified (locally + GitHub Actions) |
+| `SensitiveDataFilterTest` (9) | Passwords, OTPs, UPI PIN, card numbers, Hindi keywords, redaction; normal text untouched | ✅ Verified (locally + GitHub Actions) |
+| `GeminiParsingTest` (8) | SSE streaming text, function calls + thoughtSignature preserved, thought parts hidden, blocked prompts, HTTP 400/403/429/503 mapping, tool→command mapping, unknown/unsafe tools rejected (`run_shell`, `javascript:` URL, invalid enum, missing args) | ✅ Verified (GitHub Actions) |
+| `EngineHelpersTest` (3) | Yes/no in English/Hindi/Hinglish for confirmations, time/duration formatting | ✅ Verified (GitHub Actions) |
+
+**Result: 80/80 unit tests passing; debug APK compiles (AGP 8.7.3, Kotlin 2.0.21, compileSdk 35).**
 
 ## 2. On-device manual test plan
 
