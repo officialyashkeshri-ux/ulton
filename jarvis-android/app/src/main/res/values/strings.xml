@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JARVIS AI</string>
+    <string name="accessibility_label">JARVIS AI controls</string>
+    <string name="accessibility_description">Lets JARVIS perform the actions you ask for by voice: go home or back, open the notification panel, tap a button you name, scroll, type, read the visible screen when you ask, take a screenshot for screen questions, and open apps while running in the background. JARVIS only acts on your request, never reads password fields and never stores screen content.</string>
+    <string name="notification_listener_label">JARVIS AI media and notifications</string>
+    <string name="channel_assistant">Assistant status</string>
+    <string name="channel_assistant_desc">Shows when JARVIS is listening for "Hey Jarvis" or capturing the screen.</string>
+</resources>
