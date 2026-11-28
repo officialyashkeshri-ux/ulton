@@ -48,7 +48,7 @@ class AppContainer(app: Context) {
     val speechOut = SpeechOutput(app)
 
     // Model name is read live from settings each request.
-    val provider = GeminiProvider(apiKey = { keys.geminiKey() }, model = { engine.settings.value.model })
+    val provider: GeminiProvider = GeminiProvider(apiKey = { keys.geminiKey() }, model = { engine.settings.value.model })
 
     private val screenPrompt =
         "You are JARVIS, a helpful phone assistant looking at a screenshot of the user's Android screen. " +
@@ -56,7 +56,7 @@ class AppContainer(app: Context) {
             "Reply in the user's language (Hindi, Hinglish or English), briefly, with no markdown. " +
             "Never read out passwords, OTPs, card numbers or other secrets even if visible."
 
-    val router = CommandRouter(
+    val router: CommandRouter = CommandRouter(
         apps = apps,
         device = device,
         media = media,
@@ -77,5 +77,5 @@ class AppContainer(app: Context) {
         },
     )
 
-    val engine = AssistantEngine(app, settings, keys, memory, router, provider, speechIn, speechOut)
+    val engine: AssistantEngine = AssistantEngine(app, settings, keys, memory, router, provider, speechIn, speechOut)
 }
