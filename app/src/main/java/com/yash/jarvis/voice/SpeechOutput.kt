@@ -85,11 +85,12 @@ class SpeechOutput(context: Context) {
         if (res != TextToSpeech.SUCCESS) finish(id)
     }
 
+    /** Stops speech immediately. Pending completion callbacks are dropped (not run), so an
+     *  interrupted or emergency-stopped reply never re-opens the microphone. */
     fun stop() {
+        synchronized(callbacks) { callbacks.clear() }
         tts?.stop()
         _speaking.value = false
-        val pending = synchronized(callbacks) { callbacks.values.toList().also { callbacks.clear() } }
-        pending.forEach { it() }
     }
 
     fun shutdown() { tts?.shutdown(); tts = null }

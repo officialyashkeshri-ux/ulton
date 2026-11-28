@@ -41,6 +41,12 @@ class SpeechInput(private val context: Context) {
             override fun onEndOfSpeech() {}
             override fun onError(error: Int) {
                 isListening = false
+                // Some recognisers get stuck after these errors; recreate on next start.
+                if (error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                    error == SpeechRecognizer.ERROR_SERVER || error == 11 /* ERROR_SERVER_DISCONNECTED */
+                ) {
+                    main.post { recognizer?.destroy(); recognizer = null }
+                }
                 listener.onError(error, describe(error))
             }
             override fun onResults(results: Bundle?) {
