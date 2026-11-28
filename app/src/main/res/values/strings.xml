@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JARVIS AI</string>
+    <string name="accessibility_label">JARVIS Phone Control</string>
+    <string name="accessibility_description">Lets JARVIS press Home/Back, open the notification panel, tap buttons you name, scroll, read on-screen text and take a screenshot — only when you give a voice or text command. JARVIS never reads password fields and never acts on its own.</string>
+</resources>
