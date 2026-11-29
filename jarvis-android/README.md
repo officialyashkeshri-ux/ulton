@@ -18,7 +18,7 @@ A native Android assistant written in Kotlin with Jetpack Compose. It listens ("
    With a USB cable you can run `adb install -r dist/JarvisAI-1.0.0-debug.apk` instead.
 3. Open **JARVIS AI**, tap **Allow microphone**, then **Add Gemini key**.
 
-SHA-256 of the included APK: `cc3530c74d6e79fd0a46d99d8e68b4515715d4a1873afd19f7664b01141f6815`
+SHA-256 of the included APK: `5b632e84e1ea05a283205c81a0ec4bae991f4a1a0336fe84afa1225d2091d206`
 
 ### First-run setup (about two minutes)
 

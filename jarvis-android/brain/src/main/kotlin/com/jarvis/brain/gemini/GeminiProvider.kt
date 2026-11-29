@@ -45,7 +45,10 @@ data class GeminiConfig(
     val model: String = DEFAULT_MODEL,
     val baseUrl: String = "https://generativelanguage.googleapis.com/v1beta/",
 ) {
-    companion object { const val DEFAULT_MODEL = "gemini-2.5-flash" }
+    companion object {
+        /** gemini-2.5-* is no longer available to new API keys (verified against the live API, Nov 2026). */
+        const val DEFAULT_MODEL = "gemini-3.5-flash"
+    }
 }
 
 /**
@@ -99,6 +102,8 @@ class GeminiProvider(
         putJsonObject("generationConfig") {
             put("temperature", request.temperature)
             put("maxOutputTokens", request.maxOutputTokens)
+            // Gemini 3 thinks by default (~28 s measured); "low" keeps spoken replies around 2 s.
+            if (config()?.model?.startsWith("gemini-3") == true) putJsonObject("thinkingConfig") { put("thinkingLevel", "low") }
         }
     }
 

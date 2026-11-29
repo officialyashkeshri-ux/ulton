@@ -148,4 +148,15 @@ class GeminiProviderTest {
             {"name":"models/text-embedding-004","supportedGenerationMethods":["embedContent"]}]}"""))
         assertEquals(listOf("gemini-2.5-flash", "gemini-2.5-pro"), provider.listModels())
     }
+
+    @Test fun gemini3ModelsGetLowThinking() = runBlocking {
+        val p3 = GeminiProvider({ GeminiConfig("test-key", "gemini-3.5-flash", server.url("/v1beta/").toString()) })
+        server.enqueue(sse("""{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}"""))
+        p3.complete(request())
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"thinkingLevel\":\"low\""))
+        server.enqueue(sse("""{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}"""))
+        provider.complete(request()) // gemini-test: no thinking config
+        assertFalse(server.takeRequest().body.readUtf8().contains("thinkingLevel"))
+        assertEquals("gemini-3.5-flash", GeminiConfig.DEFAULT_MODEL)
+    }
 }
