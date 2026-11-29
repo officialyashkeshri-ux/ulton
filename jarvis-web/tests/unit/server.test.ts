@@ -144,3 +144,32 @@ describe("endpoint guard", () => {
     expect(guard(new Request("http://x/api/chat", { headers: { "x-jarvis-access": "open-sesame", "x-forwarded-for": "9.9.9.9" } }))).toBeNull();
   });
 });
+
+describe("model fallback and thinking", () => {
+  it("falls back when a model is retired or overloaded, never mid-reply", async () => {
+    const { streamWithFallback } = await import("@/server/gemini");
+    const calls = mockFetch([
+      () => new Response(JSON.stringify({ error: { message: "models/gemini-2.5-flash is no longer available to new users" } }), { status: 404 }),
+      () => new Response("{}", { status: 503 }),
+      () => new Response("{}", { status: 503 }),
+      () => new Response(JSON.stringify({ error: { message: "You exceeded your current quota" } }), { status: 429 }),
+      () => new Response(sse({ candidates: [{ content: { parts: [{ text: "Hi" }] } }] })),
+    ]);
+    const fellBack: string[] = [];
+    const ev = await collect(streamWithFallback({ apiKey: "k", baseUrl: "https://x/" }, ["old", "busy", "limited", "good"], () => ({}), undefined, (m) => fellBack.push(m)));
+    expect(ev[0]).toEqual({ type: "text", text: "Hi" });
+    expect((ev[1] as { model: string }).model).toBe("good");
+    expect(fellBack).toEqual(["old", "busy", "limited"]);
+    expect(calls.map((c) => c.url.split("/models/")[1].split(":")[0])).toEqual(["old", "busy", "busy", "limited", "good"]);
+  });
+  it("does not fall back on auth errors", async () => {
+    const { streamWithFallback } = await import("@/server/gemini");
+    mockFetch([() => new Response(JSON.stringify({ error: { message: "API key not valid" } }), { status: 400 })]);
+    await expect(collect(streamWithFallback({ apiKey: "k", baseUrl: "https://x/" }, ["a", "b"], () => ({})))).rejects.toMatchObject({ code: "auth" });
+  });
+  it("sends a thinking level only to Gemini 3 models", async () => {
+    const { generationConfig } = await import("@/server/gemini");
+    expect(generationConfig("gemini-3.5-flash", { temperature: 1, maxOutputTokens: 10 }, "low")).toHaveProperty("thinkingConfig.thinkingLevel", "low");
+    expect(generationConfig("gemini-2.5-flash", { temperature: 1, maxOutputTokens: 10 }, "low")).not.toHaveProperty("thinkingConfig");
+  });
+});

@@ -193,6 +193,7 @@ export async function ask(text: string, opts: { image?: InlineImage; typed?: boo
           calls.push({ name: ev.name, args: ev.args });
         } else if (ev.type === "done") {
           parts = ev.parts;
+          if (ev.model) jarvis().set({ activeModel: ev.model });
         } else if (ev.type === "error") {
           errorMessage = ev.message;
         }
@@ -259,7 +260,11 @@ export async function startListening() {
   // Mic analyser for audio-reactive visuals (desktop). On Android, Chrome's recogniser and
   // getUserMedia fight over the microphone, so visuals use recogniser events instead.
   if (s.settings.audioReactive && !/Android/i.test(navigator.userAgent)) {
-    try { await audioBus.startMic(); s.set({ micPermission: "granted" }); } catch (e) {
+    try {
+      // The analyser only drives visuals: never let a stalled getUserMedia block listening.
+      await Promise.race([audioBus.startMic(), new Promise((_, reject) => setTimeout(() => reject(new Error("mic analyser timeout")), 4000))]);
+      s.set({ micPermission: "granted" });
+    } catch (e) {
       const denied = (e as DOMException).name === "NotAllowedError";
       s.set({ micPermission: denied ? "denied" : s.micPermission });
       if (denied) { s.notify("Microphone permission was denied. Allow it from the lock icon in the address bar.", "warn"); return; }

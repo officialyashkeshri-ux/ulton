@@ -93,6 +93,7 @@ interface State {
   toast: { id: string; text: string; tone: "info" | "ok" | "warn" } | null;
   visionSource: "none" | "screen" | "image";
   lastLatencyMs: number | null;
+  activeModel: string;
 
   // actions
   current: () => Session;
@@ -158,6 +159,7 @@ export const useJarvis = create<State>()(
       toast: null,
       visionSource: "none",
       lastLatencyMs: null,
+      activeModel: "",
 
       current: () => {
         const s = get();

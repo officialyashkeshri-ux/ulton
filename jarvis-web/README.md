@@ -12,7 +12,7 @@ Built with Next.js 15 (App Router) · TypeScript · Tailwind CSS 4 · Framer Mot
 <img src="docs/screenshots/01-command-crimson.png" width="380"> <img src="docs/screenshots/03-confirmation.png" width="380">
 </p>
 
-> Screenshots are from the production build driven by Playwright (Gemini answered by the test mock server; see Testing).
+> Screenshots are from the production build driven by Playwright. `12-live-gemini.png` is a real conversation with the live Gemini API.
 
 ---
 
@@ -34,7 +34,9 @@ Production build: `npm run build && npm start`.
 | Variable | Required | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | yes | Server-side only; never sent to the browser |
-| `GEMINI_MODEL` | no | Default model (`gemini-2.5-flash`) |
+| `GEMINI_MODEL` | no | Default model (`gemini-3.5-flash`). Note: `gemini-2.5-*` is no longer available to new keys |
+| `GEMINI_FALLBACK_MODELS` | no | Tried in order if the model is retired (404), overloaded (503) or rate-limited (429) before answering (default `gemini-3-flash-preview`) |
+| `GEMINI_THINKING_LEVEL` | no | Gemini 3 thinking level (`low` by default: about 2 s replies instead of up to 28 s) |
 | `GEMINI_ALLOWED_MODELS` | no | Comma-separated models users can pick in Settings. If unset, the list comes from your key |
 | `RATE_LIMIT_PER_MINUTE` | no | Per-IP limit for AI endpoints (default 30) |
 | `JARVIS_ACCESS_CODE` | no | If set, visitors must enter this code in Settings. **Recommended for public deployments** so strangers can't spend your quota |
@@ -178,4 +180,18 @@ The E2E suite runs the production build against `tests/mock-gemini.mjs`, a serve
 | Security | Key absent from every client script; CSP and Permissions-Policy headers; malformed and oversized requests rejected |
 | Pages and layout | All pages render; memory refuses secrets and persists across reloads; settings; Android layout without horizontal overflow; bottom navigation |
 
-**Not yet verified:** a call to the real Gemini API (no key was available in the build environment), and real microphones and voices on physical devices. With your key in `.env.local`, run the app and check the Command Center first. Then check on a phone: "Hey Jarvis" plus a question, a Hindi request, and screen sharing on desktop Chrome.
+### Live Gemini verification (29 Nov 2026, real API key, production build, Chromium)
+
+| Scenario | Result |
+|---|---|
+| English / Hindi / Hinglish questions | Natural replies in the right language and script (0.6–2 s after warm-up) |
+| Tool call → browser executes → result back → answer | Theme switched; JARVIS confirmed in character |
+| Multi-step maths with `calculate` | "18% of 2,400 is 432 … √1,764 is 42 … 474" ✔ |
+| Timer, memories, confirmed form fill and submit | All correct; the confirmation dialog listed every field first |
+| Vision (upload) and `analyze_screen` via the agent | Correctly described a blue background, red square and the text "JARVIS TEST" |
+| Voice: "Hey Jarvis" → Hindi question → spoken Hindi answer | ✔ (first token 2.0 s) |
+| Free-tier quota exhausted mid-test | Server fell back to `gemini-3-flash-preview` automatically; the user saw no error |
+
+Findings from the live run that changed the code: `gemini-2.5-flash` returns 404 for new keys; Gemini 3 Flash took 28 s with default thinking versus 2.3 s with `thinkingLevel: low`; free-tier keys hit per-minute quotas quickly (each tool step is one request), so fallback now covers 429.
+
+**Still not verified:** real microphones and voices on physical devices (the browser tests replace only the speech APIs), and screen sharing with a real screen. Check on a phone: "Hey Jarvis" plus a question, a Hindi request, and screen sharing on desktop Chrome.

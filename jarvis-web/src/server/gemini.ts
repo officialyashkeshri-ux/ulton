@@ -107,7 +107,12 @@ export function buildContents(turns: ClientTurn[]) {
   return contents;
 }
 
-export function buildChatBody(o: { turns: ClientTurn[]; system: string; tools?: boolean }) {
+/** Generation settings; Gemini 3 models also get a thinking level (others would reject it). */
+export function generationConfig(model: string, base: { temperature: number; maxOutputTokens: number }, thinkingLevel?: string) {
+  return /^gemini-3/.test(model) && thinkingLevel ? { ...base, thinkingConfig: { thinkingLevel } } : base;
+}
+
+export function buildChatBody(o: { turns: ClientTurn[]; system: string; tools?: boolean; model?: string; thinkingLevel?: string }) {
   return {
     systemInstruction: { parts: [{ text: o.system }] },
     contents: buildContents(o.turns),
@@ -115,7 +120,7 @@ export function buildChatBody(o: { turns: ClientTurn[]; system: string; tools?: 
       tools: [{ functionDeclarations: TOOL_SPECS.map(toGeminiDeclaration) }],
       toolConfig: { functionCallingConfig: { mode: "AUTO" } },
     }),
-    generationConfig: { temperature: 0.7, maxOutputTokens: 2048 },
+    generationConfig: generationConfig(o.model ?? "", { temperature: 0.7, maxOutputTokens: 2048 }, o.thinkingLevel),
   };
 }
 
@@ -188,14 +193,40 @@ async function fetchWithRetry(url: string, init: RequestInit, retries = 2): Prom
 }
 
 /** Streams one model turn as events: text deltas, tool calls, then done (with raw parts). */
-export async function* streamChat(target: GeminiTarget, body: unknown, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
+// Retired model (404), overloaded (503) or rate-limited (429: free-tier quotas are per model).
+const canFallBack = (e: unknown) => e instanceof GeminiError && (e.code === "model_not_found" || e.code === "server" || e.code === "quota");
+
+/**
+ * Streams from the first model in `models` that works. Falls back only if a model failed with
+ * "not found", "overloaded" or "quota exceeded" before producing output, so a reply is never mixed across models.
+ */
+export async function* streamWithFallback(
+  base: Omit<GeminiTarget, "model">, models: string[], bodyFor: (model: string) => unknown, signal?: AbortSignal,
+  onFallback?: (from: string, err: GeminiError) => void,
+): AsyncGenerator<StreamEvent> {
+  for (let i = 0; i < models.length; i++) {
+    let produced = false;
+    try {
+      for await (const ev of streamChat({ ...base, model: models[i] }, bodyFor(models[i]), signal, models.length > 1 ? 1 : 2)) {
+        produced = true;
+        yield ev;
+      }
+      return;
+    } catch (e) {
+      if (produced || !canFallBack(e) || i === models.length - 1 || signal?.aborted) throw e;
+      onFallback?.(models[i], e as GeminiError);
+    }
+  }
+}
+
+export async function* streamChat(target: GeminiTarget, body: unknown, signal?: AbortSignal, retries = 2): AsyncGenerator<StreamEvent> {
   const url = `${target.baseUrl}models/${encodeURIComponent(target.model)}:streamGenerateContent?alt=sse`;
   const res = await fetchWithRetry(url, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": target.apiKey },
     body: JSON.stringify(body),
     signal,
-  });
+  }, retries);
   if (!res.ok || !res.body) throw errorFromResponse(res.status, await res.text().catch(() => ""));
 
   const parser = new SSEParser();
@@ -239,7 +270,17 @@ export async function* streamChat(target: GeminiTarget, body: unknown, signal?: 
   yield { type: "done", parts, finishReason, model: target.model };
 }
 
-export async function describeImage(target: GeminiTarget, image: InlineImage, question: string, system: string, signal?: AbortSignal): Promise<string> {
+export async function describeImageWithFallback(base: Omit<GeminiTarget, "model">, models: string[], image: InlineImage, question: string, system: string, thinkingLevel?: string, signal?: AbortSignal): Promise<{ text: string; model: string }> {
+  for (let i = 0; ; i++) {
+    try {
+      return { text: await describeImage({ ...base, model: models[i] }, image, question, system, signal, thinkingLevel), model: models[i] };
+    } catch (e) {
+      if (!canFallBack(e) || i >= models.length - 1 || signal?.aborted) throw e;
+    }
+  }
+}
+
+export async function describeImage(target: GeminiTarget, image: InlineImage, question: string, system: string, signal?: AbortSignal, thinkingLevel?: string): Promise<string> {
   const url = `${target.baseUrl}models/${encodeURIComponent(target.model)}:generateContent`;
   const res = await fetchWithRetry(url, {
     method: "POST",
@@ -247,7 +288,7 @@ export async function describeImage(target: GeminiTarget, image: InlineImage, qu
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ inline_data: { mime_type: image.mimeType, data: image.data } }, { text: question }] }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1024 },
+      generationConfig: generationConfig(target.model, { temperature: 0.3, maxOutputTokens: 1024 }, thinkingLevel),
     }),
     signal,
   });

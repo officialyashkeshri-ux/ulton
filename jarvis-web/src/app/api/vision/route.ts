@@ -1,5 +1,5 @@
-import { serverConfig, pickModel } from "@/server/config";
-import { GeminiError, describeImage, friendlyError, visionPrompt } from "@/server/gemini";
+import { modelChain, serverConfig } from "@/server/config";
+import { GeminiError, describeImageWithFallback, friendlyError, visionPrompt } from "@/server/gemini";
 import { guard, isInvalid, jsonError, parseVisionRequest, readJson } from "@/server/guard";
 
 export const runtime = "nodejs";
@@ -18,11 +18,11 @@ export async function POST(req: Request) {
   }
   const cfg = serverConfig();
   try {
-    const answer = await describeImage(
-      { apiKey: cfg.apiKey, baseUrl: cfg.baseUrl, model: pickModel(parsed.model) },
-      parsed.image, parsed.question, visionPrompt(parsed.language), req.signal,
+    const { text, model } = await describeImageWithFallback(
+      { apiKey: cfg.apiKey, baseUrl: cfg.baseUrl }, modelChain(parsed.model),
+      parsed.image, parsed.question, visionPrompt(parsed.language), cfg.thinkingLevel, req.signal,
     );
-    return Response.json({ answer }, { headers: { "cache-control": "no-store" } });
+    return Response.json({ answer: text, model }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     const err = e instanceof GeminiError ? e : new GeminiError("server", (e as Error).message);
     console.error(`[jarvis] vision error ${err.code}: ${err.message}`);

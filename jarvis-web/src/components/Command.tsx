@@ -159,7 +159,7 @@ export function ActivityFeed({ limit = 12, className = "" }: { limit?: number; c
 // ------------------------------------------------------------------ system status
 export function StatusPanel() {
   const status = useJarvis((s) => s.status);
-  const model = useJarvis((s) => s.settings.model);
+  const model = useJarvis((s) => s.activeModel || s.settings.model);
   const latency = useJarvis((s) => s.lastLatencyMs);
   const mic = useJarvis((s) => s.micPermission);
   const phase = useJarvis((s) => s.phase);

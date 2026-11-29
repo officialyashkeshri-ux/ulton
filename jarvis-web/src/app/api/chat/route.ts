@@ -1,5 +1,5 @@
-import { serverConfig, pickModel } from "@/server/config";
-import { GeminiError, buildChatBody, friendlyError, streamChat, systemPrompt } from "@/server/gemini";
+import { modelChain, serverConfig } from "@/server/config";
+import { GeminiError, buildChatBody, friendlyError, streamWithFallback, systemPrompt } from "@/server/gemini";
 import { guard, isInvalid, jsonError, parseChatRequest, readJson } from "@/server/guard";
 import type { StreamEvent } from "@/lib/protocol";
 
@@ -24,8 +24,9 @@ export async function POST(req: Request) {
   }
 
   const cfg = serverConfig();
-  const model = pickModel(parsed.model);
-  const body = buildChatBody({ turns: parsed.turns, system: systemPrompt(parsed) });
+  const models = modelChain(parsed.model);
+  const system = systemPrompt(parsed);
+  const bodyFor = (model: string) => buildChatBody({ turns: parsed.turns, system, model, thinkingLevel: cfg.thinkingLevel });
   const upstream = new AbortController();
   req.signal.addEventListener("abort", () => upstream.abort());
 
@@ -34,7 +35,9 @@ export async function POST(req: Request) {
     async start(controller) {
       const send = (e: StreamEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
       try {
-        for await (const ev of streamChat({ apiKey: cfg.apiKey, baseUrl: cfg.baseUrl, model }, body, upstream.signal)) send(ev);
+        const stream = streamWithFallback({ apiKey: cfg.apiKey, baseUrl: cfg.baseUrl }, models, bodyFor, upstream.signal,
+          (from, err) => console.warn(`[jarvis] ${from} unavailable (${err.code}: ${err.message.slice(0, 120)}); falling back`));
+        for await (const ev of stream) send(ev);
       } catch (e) {
         if (!upstream.signal.aborted) {
           const err = e instanceof GeminiError ? e : new GeminiError("server", (e as Error).message);
